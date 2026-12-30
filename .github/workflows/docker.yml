@@ -16,3 +16,4 @@ jobs:
           context: .
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/lost-locker:latest
+      - run: docker compose build
