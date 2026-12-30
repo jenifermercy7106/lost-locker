@@ -1,32 +1,55 @@
 # Lost Locker
-A lost and found portal styled as a cartoon locker room.
+A lost and found portal styled as a cartoon locker room, backed by a Node.js/Express REST API and PostgreSQL.
 
-## Run
-    docker build -t lost-locker .
-    docker run -p 8080:80 lost-locker
-Open http://localhost:8080
+## Run with Docker Compose (full stack)
+```sh
+docker compose up --build
+```
+- Frontend: http://localhost:8080 (proxies `/api/` to the backend)
+- Backend API: http://localhost:3000
+- Database: PostgreSQL 16 (persisted in the `pgdata` volume)
 
-## Push (commit 1)
-1. Create an empty GitHub repo.
-2. Repo Settings > Secrets and variables > Actions: add DOCKERHUB_USERNAME and DOCKERHUB_TOKEN.
-3. Run:
+## Run standalone frontend image
+```sh
+docker build -t lost-locker .
+docker run -p 8080:80 lost-locker
+```
 
-       git init -b main
-       git add .
-       git commit -m "Add frontend, Dockerfile and CI"
-       git remote add origin <your-repo-url>
-       git push -u origin main
+## Run backend locally
+```sh
+cd backend
+cp .env.example .env   # update DATABASE_URL if needed
+npm install
+npm start
+```
+Run backend tests:
+```sh
+cd backend
+npm test
+```
+
+## API Endpoints
+- `GET /health` — check backend and PostgreSQL connectivity
+- `GET /items` — list all items (optional `?category=Keys&q=bike`)
+- `GET /items/:id` — get a single item
+- `GET /items/:id/photo` — fetch an item's uploaded photo
+- `POST /items` — create a new item (`name`, `category`, `place`, `contact`, optional base64 data URL `photo`)
+- `DELETE /items/:id` — mark an item as claimed and remove it (plus its photo)
+
+## Database Schema
+Defined in `database/init.sql` (and ensured automatically on backend startup):
+- `items`: `id`, `name`, `category`, `place`, `contact`, `created_at`
+- `item_photos`: `item_id` (FK to `items.id` with `ON DELETE CASCADE`), `mime_type`, `data` (`BYTEA`), `created_at`
+
+## Code Map
+- `frontend/index.html`: the 4 scenes
+- `frontend/style.css`: transitions, lockers, animations
+- `frontend/app.js`: navigation, search, upload
+- `frontend/store.js`: API client calling the backend via `fetch()`
+- `frontend/nginx.conf`: reverse proxy routing `/api/` to `backend:3000`
+- `backend/server.js`, `app.js`, `db.js`, `validation.js`, `routes/items.js`: Express REST API
+- `database/init.sql`: PostgreSQL schema and initial sample data
+- `docker-compose.yml`: runs PostgreSQL, backend, and frontend together
 
 ## Flow
 push to main -> GitHub Actions -> log in to Docker Hub -> build image -> push image
-
-## Code map
-- index.html: the 4 scenes
-- style.css: transitions, lockers, animations
-- app.js: navigation, search, upload
-- store.js: data (saved in this browser only, for now)
-
-## Next commits
-- Backend: add backend/ with GET, POST and DELETE /items; call them from store.js
-- Database: store the items and photos; connect it to the backend
-(Both will need a docker-compose.yml to run together.)
