@@ -1,20 +1,50 @@
-// All data lives here. Backend member: replace these 3 functions with fetch() calls.
-const sample = [
-  {id:1, name:"Bike keys", category:"Keys", place:"Parking", contact:"Security desk"},
-  {id:2, name:"Room key with red tag", category:"Keys", place:"Library", contact:"Librarian"},
-  {id:3, name:"Black earbuds", category:"Gadgets", place:"Canteen", contact:"Canteen counter"},
-  {id:4, name:"Blue backpack", category:"Bags", place:"Block A", contact:"Office"},
-  {id:5, name:"College ID card", category:"Cards", place:"Bus stop", contact:"Office"}
-];
+// All data lives in the backend PostgreSQL database via the REST API.
+const API_BASE =
+  window.API_BASE ||
+  (location.port === "8080" || location.port === "80" || location.port === ""
+    ? "/api"
+    : "http://localhost:3000");
 
-function save(items) { localStorage.setItem("items", JSON.stringify(items)); }
+function resolvePhoto(photo) {
+  if (!photo) return "";
+  return photo.startsWith("/") ? `${API_BASE}${photo}` : photo;
+}
 
 async function getItems() {
-  return JSON.parse(localStorage.getItem("items")) || sample;
+  try {
+    const res = await fetch(`${API_BASE}/items`);
+    if (!res.ok) throw new Error(`Failed to fetch items (${res.status})`);
+    const items = await res.json();
+    return items.map((item) => ({ ...item, photo: resolvePhoto(item.photo) }));
+  } catch (err) {
+    console.error("Could not load items:", err);
+    return [];
+  }
 }
+
 async function addItem(item) {
-  save([{...item, id: Date.now()}, ...await getItems()]);
+  const res = await fetch(`${API_BASE}/items`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(item),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || `Failed to save item (${res.status})`);
+  }
+  const created = await res.json();
+  return { ...created, photo: resolvePhoto(created.photo) };
 }
+
 async function claimItem(id) {
-  save((await getItems()).filter(i => i.id !== id));
+  const res = await fetch(`${API_BASE}/items/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    const message = data.error || `Failed to claim item (${res.status})`;
+    console.error("Could not claim item:", message);
+    throw new Error(message);
+  }
+  return res.json();
 }
